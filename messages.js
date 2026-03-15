@@ -1,276 +1,246 @@
 /**
- * ╔══════════════════════════════════════════════════════════════╗
- * ║              Z3N0 BOT — MESSAGES & EMBEDS                   ║
- * ║                                                              ║
- * ║  Edit this file to change what the bot says and how         ║
- * ║  embeds look. No need to touch any other files.             ║
- * ║                                                              ║
- * ║  COLORS: use hex codes → https://www.color-hex.com          ║
- * ║  EMOJI:  just paste any emoji directly into the strings     ║
- * ╚══════════════════════════════════════════════════════════════╝
+ * Z3N0 Bot — Messages & Embeds
+ * Edit this file to change what the bot says and how embeds look.
  */
 
 // ── COLORS ────────────────────────────────────────────────────────────
-// These are used across all embeds. Change them to match your brand.
 const COLORS = {
-  success:  0x00ff88,   // Green  — used for success messages
-  error:    0xff2244,   // Red    — used for errors
-  info:     0x3a9aee,   // Blue   — used for info/neutral messages
-  warning:  0xe8c832,   // Gold   — used for warnings
-  ban:      0xff2244,   // Red    — used for ban log embeds
-  unban:    0x00ff88,   // Green  — used for unban log embeds
-  report:   0xff2244,   // Red    — used for report embeds
-  profile:  0x3a9aee,   // Blue   — used for profile embeds
-  grant:    0x3a9aee,   // Blue   — used for item grant log embeds
-  banned_profile: 0xff2244, // Red — profile embed when player is banned
+  success:        0x57F287,  // discord green
+  error:          0xED4245,  // discord red
+  info:           0x5865F2,  // discord blurple
+  warning:        0xFEE75C,  // yellow
+  ban:            0xED4245,
+  unban:          0x57F287,
+  report:         0xED4245,
+  profile:        0x5865F2,
+  grant:          0x57F287,
+  banned_profile: 0xED4245,
 };
 
-// ── FOOTER TEXT ───────────────────────────────────────────────────────
-// Shown at the bottom of embeds
-const FOOTER = 'Z3N0 Bot • VENOM Snake';
+// ── FOOTER ────────────────────────────────────────────────────────────
+const FOOTER = 'Z3N0 · VENOM Snake';
 
-// ── /link COMMAND ─────────────────────────────────────────────────────
+// ── /link ─────────────────────────────────────────────────────────────
 const LINK = {
-  // Success — shown when account is linked
-  success_title: 'Account Linked!',
-  success_body: (displayName) => `Your Discord is now linked to **${displayName}**.`,
-  success_fields: (displayName, playfabId) => [
-    { name: '🎮 In-game Name', value: displayName,         inline: true },
-    { name: '🆔 PlayFab ID',   value: `\`${playfabId}\``, inline: true },
-    { name: "✅ What's next",  value: 'Use `/stats`, `/profile`, `/inventory` without entering your ID every time!', inline: false },
+  success_title: 'Account Linked',
+  success_body: (name) => `Linked to **${name}**`,
+  success_fields: (name, id) => [
+    { name: 'Display Name', value: name,          inline: true },
+    { name: 'PlayFab ID',   value: `\`${id}\``,   inline: true },
+    { name: 'Next steps',   value: 'Try `/stats`, `/profile`, or `/inventory`', inline: false },
   ],
 
-  // Error — account not found
-  not_found_title: 'Account Not Found',
-  not_found_body: (query) => `Couldn't find a PlayFab account matching **${query}**.
+  not_found_title: 'Not Found',
+  not_found_body: (q) => `No account matched \`${q}\`.\n\nMake sure your display name is spelled exactly as it appears in-game, or use your PlayFab ID instead.`,
 
-**Try:**
-• Your exact in-game display name (case-sensitive)
-• Your 16-character PlayFab ID (find it in-game on your profile card)`,
-
-  // Error — already linked to someone else
   already_linked_title: 'Already Linked',
-  already_linked_body: 'This PlayFab account is already linked to a different Discord account. Contact staff to transfer it.',
+  already_linked_body: 'That PlayFab account is linked to a different Discord user. Contact staff to transfer it.',
 };
 
-// ── /profile COMMAND ──────────────────────────────────────────────────
+// ── /profile ──────────────────────────────────────────────────────────
 const PROFILE = {
   not_linked_title: 'Not Linked',
-  not_linked_body: "You haven't linked your account yet. Use `/link <your in-game name>` to get started.",
+  not_linked_body: 'Run `/link <your in-game name>` first.',
 
-  banned_label: '🔴 BANNED',
+  banned_label: 'Banned',
   banned_permanent: 'Permanent',
-  banned_until: (timestamp) => `Until <t:${timestamp}:F>`,
+  banned_until: (ts) => `<t:${ts}:F>`,
 
   fields: {
-    playfab_id:      '📋 PlayFab ID',
-    account_created: '📅 Account Created',
-    last_login:      '🕐 Last Login',
-    discord:         '💬 Discord',
-    statistics:      '📊 Statistics',
+    playfab_id:      'PlayFab ID',
+    account_created: 'Created',
+    last_login:      'Last Seen',
+    discord:         'Discord',
+    statistics:      'Stats',
   },
 };
 
-// ── /stats COMMAND ────────────────────────────────────────────────────
+// ── /stats ────────────────────────────────────────────────────────────
 const STATS = {
   not_linked_title: 'Not Linked',
-  not_linked_body: "Link your account first with `/link <your in-game name>`.",
+  not_linked_body: 'Run `/link <your in-game name>` first.',
 
-  no_stats_title: 'No Stats Yet',
-  no_stats_body: "This player hasn't played any games yet.",
+  no_stats_title: 'No Stats',
+  no_stats_body: 'No games played yet.',
 
-  embed_title: (name) => `📊 Stats — ${name}`,
+  embed_title: (name) => `${name}`,
 
-  // Stat display names — change these labels if your PlayFab stat names differ
   stat_labels: {
-    BestScore:   '🏆 Best Score',
-    TotalKills:  '💀 Total Kills',
-    GamesPlayed: '🎮 Games Played',
-    WinCount:    '🥇 Wins',
-    Deaths:      '💀 Deaths',
+    BestScore:   'Best Score',
+    TotalKills:  'Kills',
+    GamesPlayed: 'Games',
+    WinCount:    'Wins',
+    Deaths:      'Deaths',
   },
 };
 
-// ── /inventory COMMAND ────────────────────────────────────────────────
+// ── /inventory ────────────────────────────────────────────────────────
 const INVENTORY = {
   not_linked_title: 'Not Linked',
-  not_linked_body: "Link your account first with `/link <your in-game name>`.",
+  not_linked_body: 'Run `/link <your in-game name>` first.',
 
-  empty_title: 'Empty Inventory',
-  empty_body: "This player has no items.",
+  empty_title: 'Empty',
+  empty_body: 'No items in inventory.',
 
-  embed_title: (name) => `🎒 Inventory — ${name}`,
-  currency_label: '🪙 Coins',
-  items_label: '📦 Items',
+  embed_title: (name) => `${name} — Inventory`,
+  currency_label: 'Coins',
+  items_label: 'Items',
 };
 
-// ── /leaderboard COMMAND ──────────────────────────────────────────────
+// ── /leaderboard ──────────────────────────────────────────────────────
 const LEADERBOARD = {
-  embed_title: (type) => `🏆 Leaderboard — ${type}`,
-  empty_body: 'No players on the leaderboard yet.',
-  footer_suffix: (count) => `Top ${count} players`,
+  embed_title: (type) => `Leaderboard · ${type}`,
+  empty_body: 'No data yet.',
+  footer_suffix: (n) => `Top ${n}`,
 };
 
-// ── /pfban COMMAND ────────────────────────────────────────────────────
+// ── /pfban ────────────────────────────────────────────────────────────
 const BAN = {
-  // Error messages
   invalid_duration_title: 'Invalid Duration',
-  invalid_duration_body: 'Use: `perm`, `1h`, `12h`, `24h`, `7d`, `30d`',
+  invalid_duration_body: 'Use: `perm` `1h` `12h` `24h` `7d` `30d`',
 
   not_linked_title: 'Not Linked',
   not_linked_body: "That Discord user hasn't linked their account.",
 
-  not_found_title: 'Player Not Found',
-  not_found_body: (id) => `No player found with ID \`${id}\`.`,
+  not_found_title: 'Not Found',
+  not_found_body: (id) => `No player with ID \`${id}\`.`,
 
   forbidden_title: 'Forbidden',
   forbidden_body: 'You cannot ban an owner.',
 
   failed_title: 'Ban Failed',
-  failed_body: (err) => `PlayFab returned an error:\n\`${err}\``,
+  failed_body: (err) => `\`${err}\``,
 
-  // Success
-  success_title: 'Player Banned',
-  success_body: (name) => `**${name}** has been banned from the game.`,
-  success_fields: (playfabId, duration, reason) => [
-    { name: '📋 PlayFab ID', value: `\`${playfabId}\``, inline: true },
-    { name: '⏱️ Duration',   value: duration,           inline: true },
-    { name: '📝 Reason',     value: reason,             inline: false },
+  success_title: 'Banned',
+  success_body: (name) => `**${name}** has been banned.`,
+  success_fields: (id, duration, reason) => [
+    { name: 'PlayFab ID', value: `\`${id}\``, inline: true },
+    { name: 'Duration',   value: duration,    inline: true },
+    { name: 'Reason',     value: reason,      inline: false },
   ],
 
-  // Log message posted to your mod channel
   log_detail: (name, id, reason, duration) =>
-    `**Player:** ${name} (\`${id}\`)\n**Reason:** ${reason}\n**Duration:** ${duration}`,
+    `**${name}** (\`${id}\`)\n**Reason:** ${reason}\n**Duration:** ${duration}`,
 };
 
-// ── /pfunban COMMAND ──────────────────────────────────────────────────
+// ── /pfunban ──────────────────────────────────────────────────────────
 const UNBAN = {
   not_linked_title: 'Not Linked',
   not_linked_body: "That user hasn't linked their account.",
 
   not_found_title: 'Not Found',
-  not_found_body: (id) => `No player found with ID \`${id}\`.`,
+  not_found_body: (id) => `No player with ID \`${id}\`.`,
 
   not_banned_title: 'Not Banned',
-  not_banned_body: (name) => `**${name}** doesn't appear to be currently banned.`,
+  not_banned_body: (name) => `**${name}** is not currently banned.`,
 
   failed_title: 'Unban Failed',
-  failed_body: (err) => `PlayFab error: \`${err}\``,
+  failed_body: (err) => `\`${err}\``,
 
-  success_title: 'Player Unbanned',
+  success_title: 'Unbanned',
   success_body: (name, id) => `**${name}** (\`${id}\`) has been unbanned.`,
   success_fields: (reason) => [
-    { name: '📝 Reason', value: reason, inline: false },
+    { name: 'Reason', value: reason, inline: false },
   ],
 
   log_detail: (name, id, reason) =>
-    `**Player:** ${name} (\`${id}\`)\n**Reason:** ${reason}`,
+    `**${name}** (\`${id}\`)\n**Reason:** ${reason}`,
 };
 
-// ── /report COMMAND ───────────────────────────────────────────────────
+// ── /report ───────────────────────────────────────────────────────────
 const REPORT = {
-  // Error messages
   not_linked_title: 'Not Linked',
-  not_linked_body: (id) => `<@${id}> hasn't linked their account. Ask them to run \`/link\` first, or report by their in-game name.`,
+  not_linked_body: (id) => `<@${id}> hasn't linked yet. Ask them to run \`/link\`, or report by display name.`,
 
-  not_found_title: 'Player Not Found',
-  not_found_body: (name) => `Couldn't find PlayFab account: **${name}**\n\nTry their exact in-game name or PlayFab ID.`,
+  not_found_title: 'Not Found',
+  not_found_body: (name) => `No account matched \`${name}\`. Try their exact display name or PlayFab ID.`,
 
-  fetch_failed_title: 'Fetch Failed',
+  fetch_failed_title: 'Error',
 
-  webhook_failed_title: 'Report Failed',
-  webhook_failed_body: (code) => `Couldn't send report (status ${code}). Contact a staff member directly.`,
+  webhook_failed_title: 'Failed',
+  webhook_failed_body: (code) => `Webhook returned ${code}. Contact staff directly.`,
 
-  // Success — shown to the person who reported
   success_title: 'Report Sent',
-  success_body: (name) => `Your report about **${name}** has been sent to the moderation team.`,
+  success_body: (name) => `Report on **${name}** sent to staff.`,
   success_fields: (reason) => [
-    { name: '📝 Reason',          value: reason,                                                              inline: false },
-    { name: '⏱️ What Happens Next', value: "Staff will review your report and take appropriate action. Please don't abuse this system.", inline: false },
+    { name: 'Reason',      value: reason,                                         inline: false },
+    { name: 'What\'s next', value: 'Staff will review and act. Don\'t abuse this.', inline: false },
   ],
 
-  // The embed that gets sent to your report webhook channel
-  webhook_title: '🚨  Player Report',
-  webhook_footer: 'VENOM Snake Bot Report',
+  webhook_title: 'Player Report',
+  webhook_footer: 'Z3N0 · VENOM Snake',
   webhook_fields: {
-    reported_player:  '🎯 Reported Player',
-    role:             '🎭 Role',
-    banned:           '🔴 Banned',
-    playfab_id:       '🆔 PlayFab ID',
-    discord:          '💬 Discord',
-    account_created:  '📅 Account Created',
-    last_login:       '🕐 Last Login',
-    best_score:       '🏆 Best Score',
-    total_kills:      '💀 Total Kills',
-    games_played:     '🎮 Games Played',
-    coins:            '🪙 Coins',
-    prior_warnings:   '⚠️ Prior Warnings',
-    reason:           '📝 Reason',
-    reported_by:      '👤 Reported by',
-    source:           '📍 Source',
+    reported_player: 'Player',
+    role:            'Role',
+    banned:          'Banned',
+    playfab_id:      'PlayFab ID',
+    discord:         'Discord',
+    account_created: 'Created',
+    last_login:      'Last Seen',
+    best_score:      'Best Score',
+    total_kills:     'Kills',
+    games_played:    'Games',
+    coins:           'Coins',
+    prior_warnings:  'Warnings',
+    reason:          'Reason',
+    reported_by:     'Reported by',
+    source:          'Server',
   },
 };
 
-// ── /grantitem COMMAND ────────────────────────────────────────────────
+// ── /grantitem ────────────────────────────────────────────────────────
 const GRANT = {
   not_linked_title: 'Not Linked',
   not_linked_body: "User hasn't linked their account.",
 
   not_found_title: 'Not Found',
-  not_found_body: (name) => `Couldn't find player: ${name}`,
+  not_found_body: (name) => `No player matched \`${name}\`.`,
 
-  no_permission_title: 'No Permission',
-  no_permission_body: 'Only owners can use this command.',
-
-  failed_title: 'Grant Failed',
+  failed_title: 'Failed',
 
   success_title: 'Item Granted',
   success_body: (item, name) => `\`${item}\` → **${name}**`,
 
-  log_detail: (name, item) => `**${name}** received item \`${item}\``,
+  log_detail: (name, item) => `**${name}** received \`${item}\``,
 };
 
-// ── /help COMMAND ─────────────────────────────────────────────────────
+// ── /help ─────────────────────────────────────────────────────────────
 const HELP = {
-  embed_title: 'Z3N0 Bot — Commands',
-  embed_description: '**Discord × PlayFab integration for VENOM Snake**\n\u200b',
+  embed_title: 'Z3N0 Bot',
+  embed_description: 'Discord × PlayFab for VENOM Snake\n\u200b',
 
-  // Section shown to all users
-  player_section_title: '👤 Your Account',
+  player_section_title: 'Player',
   player_commands: [
-    '`/link <id_or_username>` — Link Discord to your PlayFab account',
-    '`/profile` — View your game profile',
-    '`/stats` — Score, kills, rank, coins',
-    '`/inventory` — Items and currency',
-    '`/leaderboard [type]` — Top players by score/kills/games',
-    '`/report <player> <reason>` — Report a player to staff',
+    '`/link` — Link your Discord to PlayFab',
+    '`/profile` — View your profile',
+    '`/stats` — Kills, score, games',
+    '`/inventory` — Items & coins',
+    '`/leaderboard` — Top players',
+    '`/report` — Report a player',
   ],
 
-  // Section shown to staff only
-  staff_section_title: '🛡️ Staff',
+  staff_section_title: 'Staff',
   staff_commands: [
-    '`/pfban <target> <reason> [duration]` — Ban in-game via PlayFab',
-    '`/pfunban <target>` — Remove a ban',
+    '`/pfban` — Ban a player',
+    '`/pfunban` — Unban a player',
   ],
 
-  // Section shown to owners only
-  owner_section_title: '👑 Owner',
+  owner_section_title: 'Owner',
   owner_commands: [
-    '`/grantitem <target> <item_id>` — Grant a catalog item',
+    '`/grantitem` — Grant an item',
   ],
 
-  // Footer notes
-  duration_help: '**Duration format for bans:** `perm` `1h` `12h` `24h` `7d` `30d`',
-  target_help:   '`@DiscordUser` (if linked) or PlayFab ID or in-game name',
+  duration_help: '**Ban durations:** `perm` `1h` `12h` `24h` `7d` `30d`',
+  target_help: '`@Discord`, display name, or PlayFab ID',
 };
 
-// ── PERMISSION ERRORS (used across all commands) ──────────────────────
+// ── PERMISSION ERRORS ─────────────────────────────────────────────────
 const PERMISSIONS = {
   staff_required_title: 'No Permission',
-  staff_required_body: 'You need a staff role to use this command.',
+  staff_required_body: 'Staff role required.',
 
   owner_required_title: 'No Permission',
-  owner_required_body: 'Only owners can use this command.',
+  owner_required_body: 'Owner only.',
 };
 
 module.exports = { COLORS, FOOTER, LINK, PROFILE, STATS, INVENTORY, LEADERBOARD, BAN, UNBAN, REPORT, GRANT, HELP, PERMISSIONS };
