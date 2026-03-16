@@ -1,51 +1,41 @@
 const { SlashCommandBuilder } = require('discord.js');
-const db    = require('../db.js');
-const pf    = require('../playfab.js');
-const utils = require('../utils.js');
-const { LINK } = require('../messages.js');
+const db = require('../db.js');
+const pf = require('../playfab.js');
+const { ok, err } = require('../utils.js');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('link')
-    .setDescription('Link your Discord to your VENOM/PlayFab account')
-    .addStringOption(o => o
-      .setName('id_or_username')
-      .setDescription('Your in-game display name, PlayFab username, or 16-char PlayFab ID')
-      .setRequired(true)
-    ),
+    .setDescription('Link Discord to PlayFab')
+    .addStringOption(o => o.setName('username')
+      .setDescription('Your in-game name, username, or PlayFab ID')
+      .setRequired(true)),
 
   async execute(interaction) {
     await interaction.deferReply({ ephemeral: true });
+    const query = interaction.options.getString('username').trim();
 
-    const query     = interaction.options.getString('id_or_username').trim();
-    const discordId = interaction.user.id;
-
-    // resolvePlayer tries ID → username → display name in order
-    const resolved = await pf.resolvePlayer(query);
+    let resolved;
+    try {
+      resolved = await pf.resolvePlayer(query);
+    } catch {
+      return interaction.editReply({ embeds: [err('Error', 'Could not reach PlayFab. Try again in a moment.')] });
+    }
 
     if (!resolved) {
-      return interaction.editReply({
-        embeds: [utils.errorEmbed(LINK.not_found_title, LINK.not_found_body(query))]
-      });
+      return interaction.editReply({ embeds: [err('Not Found', `No account found for **${query}**.\n\nTry your exact in-game display name or PlayFab ID.`)] });
     }
 
-    const { playfabId, displayName } = resolved;
-
-    const existingDiscord = db.getDiscordId(playfabId);
-    if (existingDiscord && existingDiscord !== discordId) {
-      return interaction.editReply({
-        embeds: [utils.errorEmbed(LINK.already_linked_title, LINK.already_linked_body)]
-      });
+    const existing = db.getDiscordId(resolved.playfabId);
+    if (existing && existing !== interaction.user.id) {
+      return interaction.editReply({ embeds: [err('Already Linked', 'That PlayFab account is linked to a different Discord. Contact staff.')] });
     }
 
-    db.linkAccount(discordId, playfabId);
+    db.linkAccount(interaction.user.id, resolved.playfabId);
 
-    return interaction.editReply({
-      embeds: [utils.successEmbed(
-        LINK.success_title,
-        LINK.success_body(displayName),
-        LINK.success_fields(displayName, playfabId)
-      )]
-    });
+    return interaction.editReply({ embeds: [ok('Account Linked', `You are now linked to **${resolved.displayName}**.`, [
+      { name: 'In-game Name', value: resolved.displayName,        inline: true },
+      { name: 'PlayFab ID',   value: `\`${resolved.playfabId}\``, inline: true },
+    ])] });
   }
 };

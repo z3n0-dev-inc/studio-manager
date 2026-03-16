@@ -1,79 +1,43 @@
 const { SlashCommandBuilder } = require('discord.js');
-const db    = require('../db.js');
-const pf    = require('../playfab.js');
-const utils = require('../utils.js');
-const { UNBAN } = require('../messages.js');
+const db = require('../db.js');
+const pf = require('../playfab.js');
+const { ok, err, requireStaff, logAction } = require('../utils.js');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('pfunban')
-    .setDescription('[STAFF] Remove a ban from a player')
-    .addStringOption(o => o.setName('target')
-      .setDescription('@DiscordUser, PlayFab ID, or in-game display name')
-      .setRequired(true))
-    .addStringOption(o => o.setName('reason')
-      .setDescription('Reason for the unban')
-      .setRequired(false)),
+    .setDescription('Remove a ban from a player (staff only)')
+    .addStringOption(o => o.setName('target').setDescription('@Discord, in-game name, or PlayFab ID').setRequired(true))
+    .addStringOption(o => o.setName('reason').setDescription('Reason').setRequired(false)),
 
   async execute(interaction, client) {
-    if (!await utils.requireStaff(interaction)) return;
+    if (!await requireStaff(interaction)) return;
     await interaction.deferReply({ ephemeral: true });
 
     const targetStr = interaction.options.getString('target');
     const reason    = interaction.options.getString('reason') || 'No reason given';
 
-    let playfabId, displayName;
-
-    const mentionMatch = targetStr.match(/^<@!?(\d+)>$/);
-    if (mentionMatch) {
-      playfabId = db.getPlayfabId(mentionMatch[1]);
-      if (!playfabId) {
-        return interaction.editReply({ embeds: [utils.errorEmbed(UNBAN.not_linked_title, UNBAN.not_linked_body)] });
-      }
+    let pfId, displayName;
+    const mention = targetStr.match(/^<@!?(\d+)>$/);
+    if (mention) {
+      pfId = db.getPlayfabId(mention[1]);
+      if (!pfId) return interaction.editReply({ embeds: [err('Not Linked', 'That user has no linked account.')] });
     } else {
       const resolved = await pf.resolvePlayer(targetStr);
-      if (!resolved) {
-        return interaction.editReply({ embeds: [utils.errorEmbed(UNBAN.not_found_title, UNBAN.not_found_body(targetStr))] });
-      }
-      playfabId   = resolved.playfabId;
-      displayName = resolved.displayName;
+      if (!resolved) return interaction.editReply({ embeds: [err('Not Found', `No account found for **${targetStr}**.`)] });
+      pfId = resolved.playfabId; displayName = resolved.displayName;
     }
 
     if (!displayName) {
-      try {
-        const profile = await pf.getPlayerProfile(playfabId);
-        displayName = profile?.PlayerProfile?.DisplayName || playfabId;
-      } catch {
-        displayName = playfabId;
-      }
+      try { displayName = (await pf.getPlayerProfile(pfId))?.PlayerProfile?.DisplayName || pfId; } catch { displayName = pfId; }
     }
 
-    let result;
-    try {
-      result = await pf.unbanPlayer(playfabId);
-    } catch (err) {
-      return interaction.editReply({ embeds: [utils.errorEmbed(UNBAN.failed_title, UNBAN.failed_body(err.message))] });
-    }
-
+    const result = await pf.unbanPlayer(pfId).catch(e => ({ success: false, message: e.message }));
     if (!result.success) {
-      return interaction.editReply({
-        embeds: [utils.errorEmbed(UNBAN.not_banned_title, UNBAN.not_banned_body(displayName))]
-      });
+      return interaction.editReply({ embeds: [err('Not Banned', result.message || `**${displayName}** has no active bans.`)] });
     }
 
-    await utils.logAction(
-      client, 'UNBAN',
-      UNBAN.log_detail(displayName, playfabId, reason),
-      `<@${interaction.user.id}> (${interaction.user.tag})`,
-      `${displayName} (\`${playfabId}\`)`
-    );
-
-    return interaction.editReply({
-      embeds: [utils.successEmbed(
-        UNBAN.success_title,
-        UNBAN.success_body(displayName, playfabId),
-        UNBAN.success_fields(reason)
-      )]
-    });
+    await logAction(client, 'UNBAN', `Reason: ${reason}`, `<@${interaction.user.id}>`, `${displayName} (\`${pfId}\`)`);
+    return interaction.editReply({ embeds: [ok('Unbanned', `**${displayName}** (\`${pfId}\`) has been unbanned.`)] });
   }
 };

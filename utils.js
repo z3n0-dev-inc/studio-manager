@@ -1,14 +1,17 @@
-/**
- * Shared utilities — permission checks, embed builders, logging
- */
-
 const { EmbedBuilder } = require('discord.js');
 const config = require('../config/config.js');
-const { COLORS, FOOTER, PERMISSIONS } = require('./messages.js');
 
-module.exports.COLORS = COLORS;
+const COLORS = {
+  green:  0x2ecc71,
+  red:    0xe74c3c,
+  blue:   0x3498db,
+  gold:   0xf1c40f,
+  grey:   0x95a5a6,
+  purple: 0x9b59b6,
+  dark:   0x23272a,
+};
 
-// ── PERMISSION CHECKS ─────────────────────────────────────────────────
+const FOOTER = 'VENOM · Studio Manager';
 
 function isOwner(interaction) {
   const { user, member } = interaction;
@@ -26,10 +29,7 @@ function isStaff(interaction) {
 
 async function requireStaff(interaction) {
   if (!isStaff(interaction)) {
-    await interaction.reply({
-      embeds: [errorEmbed(PERMISSIONS.staff_required_title, PERMISSIONS.staff_required_body)],
-      ephemeral: true,
-    });
+    await interaction.reply({ embeds: [err('No Permission', 'You need a staff role to use this.')], ephemeral: true });
     return false;
   }
   return true;
@@ -37,10 +37,7 @@ async function requireStaff(interaction) {
 
 async function requireOwner(interaction) {
   if (!isOwner(interaction)) {
-    await interaction.reply({
-      embeds: [errorEmbed(PERMISSIONS.owner_required_title, PERMISSIONS.owner_required_body)],
-      ephemeral: true,
-    });
+    await interaction.reply({ embeds: [err('No Permission', 'Only owners can use this.')], ephemeral: true });
     return false;
   }
   return true;
@@ -48,173 +45,68 @@ async function requireOwner(interaction) {
 
 // ── EMBED BUILDERS ────────────────────────────────────────────────────
 
-function successEmbed(title, description, fields = []) {
+function ok(title, desc, fields = []) {
   const e = new EmbedBuilder()
-    .setColor(COLORS.success)
-    .setTitle(`✅  ${title}`)
+    .setColor(COLORS.green)
+    .setTitle(title)
     .setFooter({ text: FOOTER })
     .setTimestamp();
-  if (description) e.setDescription(description);
+  if (desc) e.setDescription(desc);
   if (fields.length) e.addFields(fields);
   return e;
 }
 
-function errorEmbed(title, description) {
+function err(title, desc) {
   return new EmbedBuilder()
-    .setColor(COLORS.error)
-    .setTitle(`❌  ${title}`)
-    .setDescription(description)
+    .setColor(COLORS.red)
+    .setTitle(title)
+    .setDescription(desc)
     .setFooter({ text: FOOTER })
     .setTimestamp();
 }
 
-function infoEmbed(title, description, fields = [], color = COLORS.info) {
+function info(title, desc, fields = [], color = COLORS.blue) {
   const e = new EmbedBuilder()
     .setColor(color)
     .setTitle(title)
     .setFooter({ text: FOOTER })
     .setTimestamp();
-  if (description) e.setDescription(description);
+  if (desc) e.setDescription(desc);
   if (fields.length) e.addFields(fields);
   return e;
 }
 
-/**
- * Ban embed — matches the "✅ Banned" style in the screenshot:
- * bold header, player name + ID, reason, executor line
- */
-function banEmbed(displayName, playfabId, duration, reason, executor) {
-  const isPerm = duration === 'Permanent';
-  const durationText = isPerm ? '∞ Permanent' : duration;
+// ── LOG ───────────────────────────────────────────────────────────────
 
-  return new EmbedBuilder()
-    .setColor(COLORS.ban)
-    .setTitle('✅  Banned')
-    .setDescription(
-      `Banned user **${displayName}** (\`${playfabId}\`) ${durationText}\n` +
-      `**Reason:** ${reason}`
-    )
-    .setFooter({ text: `Executed by: ${executor.tag} (<@${executor.id}>)` })
-    .setTimestamp();
-}
-
-/**
- * Profile embed — matches image 3:
- * title = player name, shows PlayFab ID, currency, account created, items, active bans
- */
-function profileEmbed(profile, stats, inventory, discordUserId = null) {
-  const { PROFILE, STATS } = require('./messages.js');
-  const p           = profile?.PlayerProfile;
-  const displayName = p?.DisplayName || 'Unknown';
-  const playfabId   = profile?.PlayFabId || 'N/A';
-  const created     = p?.Created
-    ? new Date(p.Created).toISOString().replace('T', ' ').slice(0, 19) + ' UTC'
-    : 'Unknown';
-  const banned      = p?.BannedUntil && new Date(p.BannedUntil) > new Date();
-  const color       = banned ? COLORS.banned_profile : COLORS.profile;
-
-  const e = new EmbedBuilder()
-    .setColor(color)
-    .setTitle(`📋  Info for ${displayName}`)
-    .setFooter({ text: FOOTER })
-    .setTimestamp();
-
-  // PlayFab ID
-  e.addFields({ name: 'PlayFab ID', value: playfabId, inline: false });
-
-  // Currency (VC)
-  const vc = inventory?.VirtualCurrency || {};
-  const vcStr = Object.entries(vc).map(([k, v]) => `${v}`).join(', ') || '0';
-  e.addFields({ name: 'Currency (GD)', value: vcStr, inline: false });
-
-  // Account created
-  e.addFields({ name: 'Account Created', value: created, inline: false });
-
-  // Items from inventory
-  const items = (inventory?.Inventory || []).map(i => i.ItemId).filter(Boolean);
-  e.addFields({
-    name:  'Items',
-    value: items.length ? items.join(', ') : 'None',
-    inline: false,
-  });
-
-  // Active bans
-  let banText = 'None';
-  if (banned) {
-    const bannedUntil = new Date(p.BannedUntil);
-    banText = bannedUntil.getFullYear() > 2099
-      ? 'Permanent'
-      : `Until <t:${Math.floor(bannedUntil.getTime() / 1000)}:F>`;
-  }
-  e.addFields({ name: 'Active bans', value: banText, inline: false });
-
-  // Linked Discord
-  if (discordUserId) {
-    e.addFields({ name: 'Discord', value: `<@${discordUserId}>`, inline: false });
-  }
-
-  // Stats if available
-  if (stats?.Statistics?.length) {
-    const statLines = stats.Statistics
-      .filter(s => Object.keys(STATS.stat_labels).includes(s.StatisticName))
-      .map(s => `${STATS.stat_labels[s.StatisticName]}: ${s.Value.toLocaleString()}`);
-    if (statLines.length) {
-      e.addFields({ name: '📊 Statistics', value: statLines.join('\n'), inline: false });
-    }
-  }
-
-  return e;
-}
-
-// ── MOD LOG ───────────────────────────────────────────────────────────
-
-async function logAction(client, action, details, moderator, target) {
-  const logChannelId = config.LOG_CHANNEL_ID;
-  if (!logChannelId) return;
-
+async function logAction(client, action, detail, mod, target) {
+  if (!config.LOG_CHANNEL_ID) return;
   try {
-    const channel = await client.channels.fetch(logChannelId);
-    if (!channel) return;
-
-    const actionColors = {
-      BAN:    COLORS.ban,
-      UNBAN:  COLORS.unban,
-      GRANT:  COLORS.grant,
-      REPORT: COLORS.report,
-      WARN:   COLORS.warning,
-    };
-
-    const e = new EmbedBuilder()
-      .setColor(actionColors[action] || COLORS.info)
-      .setTitle(`🔨  ${action}`)
-      .addFields(
-        { name: 'Target',    value: target,    inline: true },
-        { name: 'Moderator', value: moderator, inline: true },
-        { name: 'Details',   value: details,   inline: false },
-      )
-      .setFooter({ text: FOOTER })
-      .setTimestamp();
-
-    await channel.send({ embeds: [e] });
+    const ch = await client.channels.fetch(config.LOG_CHANNEL_ID);
+    if (!ch) return;
+    const colorMap = { BAN: COLORS.red, UNBAN: COLORS.green, GRANT: COLORS.blue, KICK: COLORS.gold, REMOVE_COSMETIC: COLORS.purple, WARN: COLORS.gold };
+    await ch.send({ embeds: [
+      new EmbedBuilder()
+        .setColor(colorMap[action] || COLORS.grey)
+        .setTitle(action)
+        .addFields(
+          { name: 'Target',    value: target,    inline: true },
+          { name: 'By',        value: mod,       inline: true },
+          { name: 'Detail',    value: detail,    inline: false },
+        )
+        .setFooter({ text: FOOTER })
+        .setTimestamp()
+    ]});
   } catch {}
 }
 
-// ── MISC HELPERS ──────────────────────────────────────────────────────
-
-function formatDuration(hours) {
-  if (hours === 0) return 'Permanent';
-  if (hours < 24) return `${hours}h`;
-  if (hours < 168) return `${Math.floor(hours / 24)}d`;
-  return `${Math.floor(hours / 168)}w`;
-}
+// ── DURATION ──────────────────────────────────────────────────────────
 
 function parseDuration(str) {
   if (!str || str.toLowerCase() === 'perm' || str === '0') return 0;
-  const match = str.match(/^(\d+)(h|d|w|m)$/i);
-  if (!match) return null;
-  const [, num, unit] = match;
-  const n = parseInt(num);
-  switch (unit.toLowerCase()) {
+  const m = str.match(/^(\d+)(h|d|w|m)$/i);
+  if (!m) return null;
+  const n = parseInt(m[1]);
+  switch (m[2].toLowerCase()) {
     case 'h': return n;
     case 'd': return n * 24;
     case 'w': return n * 168;
@@ -223,8 +115,11 @@ function parseDuration(str) {
   }
 }
 
-module.exports = {
-  COLORS, isOwner, isStaff, requireStaff, requireOwner,
-  successEmbed, errorEmbed, infoEmbed, profileEmbed, banEmbed,
-  logAction, formatDuration, parseDuration,
-};
+function fmtDuration(hours) {
+  if (hours === 0) return 'Permanent';
+  if (hours < 24) return `${hours}h`;
+  if (hours < 168) return `${Math.floor(hours / 24)}d`;
+  return `${Math.floor(hours / 168)}w`;
+}
+
+module.exports = { COLORS, FOOTER, isOwner, isStaff, requireStaff, requireOwner, ok, err, info, logAction, parseDuration, fmtDuration };
