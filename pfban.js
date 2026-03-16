@@ -8,9 +8,15 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('pfban')
     .setDescription('[STAFF] Ban a player from the game via PlayFab')
-    .addStringOption(o => o.setName('target').setDescription('PlayFab ID or linked Discord @mention').setRequired(true))
-    .addStringOption(o => o.setName('reason').setDescription('Reason for the ban').setRequired(true))
-    .addStringOption(o => o.setName('duration').setDescription('Duration: perm, 1h, 24h, 7d, 30d (default: perm)').setRequired(false)),
+    .addStringOption(o => o.setName('target')
+      .setDescription('@DiscordUser, PlayFab ID, or in-game display name')
+      .setRequired(true))
+    .addStringOption(o => o.setName('reason')
+      .setDescription('Reason for the ban')
+      .setRequired(true))
+    .addStringOption(o => o.setName('duration')
+      .setDescription('Duration: perm, 1h, 12h, 24h, 7d, 30d (default: perm)')
+      .setRequired(false)),
 
   async execute(interaction, client) {
     if (!await utils.requireStaff(interaction)) return;
@@ -25,24 +31,32 @@ module.exports = {
       return interaction.editReply({ embeds: [utils.errorEmbed(BAN.invalid_duration_title, BAN.invalid_duration_body)] });
     }
 
-    let playfabId;
+    let playfabId, displayName;
+
+    // Check if it's a Discord mention
     const mentionMatch = targetStr.match(/^<@!?(\d+)>$/);
     if (mentionMatch) {
       playfabId = db.getPlayfabId(mentionMatch[1]);
-      if (!playfabId) return interaction.editReply({ embeds: [utils.errorEmbed(BAN.not_linked_title, BAN.not_linked_body)] });
+      if (!playfabId) {
+        return interaction.editReply({ embeds: [utils.errorEmbed(BAN.not_linked_title, BAN.not_linked_body)] });
+      }
+      try {
+        const profile = await pf.getPlayerProfile(playfabId);
+        displayName = profile?.PlayerProfile?.DisplayName || playfabId;
+      } catch {
+        return interaction.editReply({ embeds: [utils.errorEmbed(BAN.not_found_title, BAN.not_found_body(playfabId))] });
+      }
     } else {
-      playfabId = targetStr.trim().toUpperCase();
+      // Try resolving by ID, username, or display name
+      const resolved = await pf.resolvePlayer(targetStr);
+      if (!resolved) {
+        return interaction.editReply({ embeds: [utils.errorEmbed(BAN.not_found_title, BAN.not_found_body(targetStr))] });
+      }
+      playfabId   = resolved.playfabId;
+      displayName = resolved.displayName;
     }
 
-    let profile;
-    try {
-      profile = await pf.getPlayerProfile(playfabId);
-    } catch {
-      return interaction.editReply({ embeds: [utils.errorEmbed(BAN.not_found_title, BAN.not_found_body(playfabId))] });
-    }
-
-    const displayName = profile?.PlayerProfile?.DisplayName || playfabId;
-
+    // Prevent banning owners (unless executor is also owner)
     const playerData = await pf.getPlayerData(playfabId, ['role']).catch(() => ({}));
     if (playerData?.Data?.role?.Value === 'owner' && !utils.isOwner(interaction)) {
       return interaction.editReply({ embeds: [utils.errorEmbed(BAN.forbidden_title, BAN.forbidden_body)] });
@@ -64,11 +78,7 @@ module.exports = {
     );
 
     return interaction.editReply({
-      embeds: [utils.successEmbed(
-        BAN.success_title,
-        BAN.success_body(displayName),
-        BAN.success_fields(playfabId, durationText, reason)
-      )]
+      embeds: [utils.banEmbed(displayName, playfabId, durationText, reason, interaction.user)]
     });
   }
 };

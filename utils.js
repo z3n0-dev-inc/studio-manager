@@ -1,13 +1,11 @@
 /**
  * Shared utilities — permission checks, embed builders, logging
- * Text/colors live in messages.js — edit that file, not this one
  */
 
 const { EmbedBuilder } = require('discord.js');
 const config = require('../config/config.js');
 const { COLORS, FOOTER, PERMISSIONS } = require('./messages.js');
 
-// Re-export COLORS so other files can use utils.COLORS as before
 module.exports.COLORS = COLORS;
 
 // ── PERMISSION CHECKS ─────────────────────────────────────────────────
@@ -81,46 +79,87 @@ function infoEmbed(title, description, fields = [], color = COLORS.info) {
   return e;
 }
 
-function profileEmbed(profile, stats, discordUser = null) {
-  const { PROFILE } = require('./messages.js');
-  const p = profile.PlayerProfile;
+/**
+ * Ban embed — matches the "✅ Banned" style in the screenshot:
+ * bold header, player name + ID, reason, executor line
+ */
+function banEmbed(displayName, playfabId, duration, reason, executor) {
+  const isPerm = duration === 'Permanent';
+  const durationText = isPerm ? '∞ Permanent' : duration;
+
+  return new EmbedBuilder()
+    .setColor(COLORS.ban)
+    .setTitle('✅  Banned')
+    .setDescription(
+      `Banned user **${displayName}** (\`${playfabId}\`) ${durationText}\n` +
+      `**Reason:** ${reason}`
+    )
+    .setFooter({ text: `Executed by: ${executor.tag} (<@${executor.id}>)` })
+    .setTimestamp();
+}
+
+/**
+ * Profile embed — matches image 3:
+ * title = player name, shows PlayFab ID, currency, account created, items, active bans
+ */
+function profileEmbed(profile, stats, inventory, discordUserId = null) {
+  const { PROFILE, STATS } = require('./messages.js');
+  const p           = profile?.PlayerProfile;
   const displayName = p?.DisplayName || 'Unknown';
-  const created     = p?.Created ? new Date(p.Created).toLocaleDateString() : 'Unknown';
-  const lastLogin   = p?.LastLogin ? `<t:${Math.floor(new Date(p.LastLogin).getTime()/1000)}:R>` : 'Unknown';
+  const playfabId   = profile?.PlayFabId || 'N/A';
+  const created     = p?.Created
+    ? new Date(p.Created).toISOString().replace('T', ' ').slice(0, 19) + ' UTC'
+    : 'Unknown';
   const banned      = p?.BannedUntil && new Date(p.BannedUntil) > new Date();
   const color       = banned ? COLORS.banned_profile : COLORS.profile;
 
   const e = new EmbedBuilder()
     .setColor(color)
-    .setTitle(`👤  ${displayName}`)
+    .setTitle(`📋  Info for ${displayName}`)
     .setFooter({ text: FOOTER })
     .setTimestamp();
 
+  // PlayFab ID
+  e.addFields({ name: 'PlayFab ID', value: playfabId, inline: false });
+
+  // Currency (VC)
+  const vc = inventory?.VirtualCurrency || {};
+  const vcStr = Object.entries(vc).map(([k, v]) => `${v}`).join(', ') || '0';
+  e.addFields({ name: 'Currency (GD)', value: vcStr, inline: false });
+
+  // Account created
+  e.addFields({ name: 'Account Created', value: created, inline: false });
+
+  // Items from inventory
+  const items = (inventory?.Inventory || []).map(i => i.ItemId).filter(Boolean);
+  e.addFields({
+    name:  'Items',
+    value: items.length ? items.join(', ') : 'None',
+    inline: false,
+  });
+
+  // Active bans
+  let banText = 'None';
   if (banned) {
     const bannedUntil = new Date(p.BannedUntil);
-    const banText = bannedUntil.getFullYear() > 2099
-      ? PROFILE.banned_permanent
-      : PROFILE.banned_until(Math.floor(bannedUntil.getTime()/1000));
-    e.addFields({ name: PROFILE.banned_label, value: banText, inline: false });
+    banText = bannedUntil.getFullYear() > 2099
+      ? 'Permanent'
+      : `Until <t:${Math.floor(bannedUntil.getTime() / 1000)}:F>`;
+  }
+  e.addFields({ name: 'Active bans', value: banText, inline: false });
+
+  // Linked Discord
+  if (discordUserId) {
+    e.addFields({ name: 'Discord', value: `<@${discordUserId}>`, inline: false });
   }
 
-  const infoFields = [
-    { name: PROFILE.fields.playfab_id,      value: `\`${profile.PlayFabId || 'N/A'}\``, inline: true },
-    { name: PROFILE.fields.account_created, value: created,                              inline: true },
-    { name: PROFILE.fields.last_login,      value: lastLogin,                            inline: true },
-  ];
-  if (discordUser) {
-    infoFields.push({ name: PROFILE.fields.discord, value: `<@${discordUser}>`, inline: true });
-  }
-  e.addFields(infoFields);
-
+  // Stats if available
   if (stats?.Statistics?.length) {
-    const { STATS } = require('./messages.js');
     const statLines = stats.Statistics
       .filter(s => Object.keys(STATS.stat_labels).includes(s.StatisticName))
-      .map(s => `**${STATS.stat_labels[s.StatisticName] || s.StatisticName}:** ${s.Value.toLocaleString()}`);
+      .map(s => `${STATS.stat_labels[s.StatisticName]}: ${s.Value.toLocaleString()}`);
     if (statLines.length) {
-      e.addFields({ name: PROFILE.fields.statistics, value: statLines.join('\n'), inline: false });
+      e.addFields({ name: '📊 Statistics', value: statLines.join('\n'), inline: false });
     }
   }
 
@@ -165,8 +204,8 @@ async function logAction(client, action, details, moderator, target) {
 function formatDuration(hours) {
   if (hours === 0) return 'Permanent';
   if (hours < 24) return `${hours}h`;
-  if (hours < 168) return `${Math.floor(hours/24)}d`;
-  return `${Math.floor(hours/168)}w`;
+  if (hours < 168) return `${Math.floor(hours / 24)}d`;
+  return `${Math.floor(hours / 168)}w`;
 }
 
 function parseDuration(str) {
@@ -186,6 +225,6 @@ function parseDuration(str) {
 
 module.exports = {
   COLORS, isOwner, isStaff, requireStaff, requireOwner,
-  successEmbed, errorEmbed, infoEmbed, profileEmbed,
+  successEmbed, errorEmbed, infoEmbed, profileEmbed, banEmbed,
   logAction, formatDuration, parseDuration,
 };
